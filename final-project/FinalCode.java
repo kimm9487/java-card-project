@@ -485,9 +485,26 @@ class OrderManager {
     }
 }
 
+// public class 이름은 파일 이름(FinalCode.java)과 같아야 함
 public class FinalCode {
+    // main 메소드 : 프로그램 시작점. static이라 객체를 만들지 않아도 JVM이 바로 호출할 수 있음
     public static void main(String[] args) {
-        // 작성 및 주석 작업...
+        OrderManager manager = new OrderManager(3000000); // 생성자에 이번 달 발주 예산을 넘김
+
+        // try-catch : addItem()이 OrderException을 던질 수 있어서 main에서 잡아서 처리함
+        try {
+            // new로 만든 자식 객체를 Item 타입 매개변수로 넘김 (업캐스팅)
+            manager.addItem(new FrozenItem("F001", "싸이버거 치킨패티", 1200, 80, 300));
+            manager.addItem(new FrozenItem("F002", "케이준 감자튀김", 9000, 10, 40));
+            manager.addItem(new FreshItem("V001", "양상추", 2500, 8, 3, 20));
+            manager.addItem(new FreshItem("V002", "토마토", 800, 30, 5, 60));
+            manager.addItem(new SupplyItem("S001", "버거 포장지", 30, 400, 500));
+            manager.addItem(new SupplyItem("S002", "콜라 컵", 60, 300, 1000));
+        } catch (OrderException e) {
+            System.out.println("기본 품목 등록 실패 : " + e.getMessage());
+        }
+
+        manager.run(); // 참조변수.메소드() 로 객체의 메소드를 호출함
         return;
     }
 }
