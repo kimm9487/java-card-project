@@ -45,6 +45,113 @@ class OrderHistoryEntity {
     public int getAmount() { return this.amount; }
 }
 
+// abstract class : 추상 클래스. new로 직접 객체를 만들 수 없고 상속용으로만 씀
+// implements Orderable : 인터페이스를 구현한다는 뜻. 원래는 인터페이스 메소드를 전부 구현해야 함
+// order()는 여기서 구현하지 않고 자식 클래스에게 넘기기 때문에 abstract를 붙여야 컴파일이 됨
+abstract class Item implements Orderable {
+    private String item_code; // private : 이 클래스 안에서만 접근 가능 (정보 은닉)
+    private String item_name; // 자식 클래스에서도 직접 접근 못 하고 getter를 써야 함
+    private int unit_price;
+
+    // protected : 같은 패키지와 자식 클래스에서 접근 가능
+    // 자식 클래스의 order()에서 값을 바꿔야 해서 private 대신 protected로 선언함
+    protected int stock;
+    protected int total_order_amount;
+    protected int history_count;
+    protected OrderHistoryEntity[] history; // 객체 배열 선언. 객체 자체가 아니라 객체의 참조값(주소)을 담음
+
+    Item(String item_code, String item_name, int unit_price, int stock) {
+        this.item_code = item_code;
+        this.item_name = item_name;
+        this.unit_price = unit_price;
+        this.stock = stock;
+        this.total_order_amount = 0;
+        this.history_count = 0;
+        this.history = new OrderHistoryEntity[100]; // new로 배열 생성. 칸 100개만 만들어지고 각 칸은 아직 null임
+    }
+
+    // getter : private 변수를 밖에서 읽기만 할 수 있게 public 메소드로 열어 줌
+    public String getItemCode() { return this.item_code; }
+    public String getItemName() { return this.item_name; }
+    public int getUnitPrice() { return this.unit_price; }
+    public int getStock() { return this.stock; }
+
+    // abstract 메소드 : 몸체 없이 선언만 하고 세미콜론으로 끝냄
+    // 자식 클래스가 반드시 오버라이딩해야 하고, 안 하면 컴파일 에러가 남
+    public abstract String getCategory();
+
+    // protected 메소드 : 자식 클래스에서 물려받아 호출할 수 있음
+    protected void checkQuantity(int quantity) throws OrderException {
+        if (quantity <= 0) { // <= 비교 연산자. 작거나 같으면 true
+            // throw : 예외 객체를 new로 만들어서 직접 던짐. 던지는 순간 메소드가 바로 끝남
+            throw new OrderException("수량은 1개 이상이어야 합니다!");
+        }
+        return;
+    }
+
+    protected void addHistory(String history_type, int quantity, int amount) throws OrderException {
+        // 배열이름.length : 배열 칸 수를 나타내는 속성. 메소드가 아니라서 괄호를 안 붙임
+        if (this.history_count >= this.history.length) {
+            throw new OrderException("내역을 더 저장할 수 없습니다!");
+        }
+        // history_count++ : 후위 증가 연산자. 지금 값을 인덱스로 먼저 쓰고 나서 1 증가함
+        this.history[this.history_count++] = new OrderHistoryEntity(history_type, quantity, amount);
+        return;
+    }
+
+    // 일반 메소드도 자식 클래스에서 오버라이딩할 수 있음 (SupplyItem에서 오버라이딩함)
+    public int calcOrderAmount(int quantity) {
+        return quantity * this.unit_price; // * 곱셈 연산자
+    }
+
+    // @Override : 어노테이션. 부모나 인터페이스의 메소드를 다시 정의한다고 컴파일러에게 알려 줌
+    // 메소드 이름이나 매개변수를 틀리게 쓰면 컴파일 에러를 내 줘서 실수를 잡을 수 있음
+    // 인터페이스 메소드를 구현할 때는 public을 꼭 붙여야 함 (접근 범위를 좁힐 수 없음)
+    @Override
+    public void use(int quantity) throws OrderException {
+        checkQuantity(quantity); // 여기서 예외가 나면 아래 줄은 실행되지 않고 호출한 곳으로 예외가 넘어감
+        if (quantity > this.stock) {
+            // + 연산자로 문자열과 변수 값을 이어 붙여서 메시지를 만듦
+            throw new OrderException("재고가 부족합니다! (현재 재고 : " + this.stock + "개)");
+        }
+        addHistory("사용", quantity, 0);
+        this.stock -= quantity; // -= 복합 대입 연산자. stock = stock - quantity 와 같음
+        // printf : 형식 지정 출력. %s는 문자열, %d는 정수가 들어갈 자리, \n은 줄바꿈
+        System.out.printf("-> %s %d개 사용 (남은 재고 : %d개)\n", this.item_name, quantity, this.stock);
+        return;
+    }
+
+    @Override
+    public void printItemInfo() {
+        System.out.println("품목 코드 : " + this.item_code); // 같은 클래스 안이라 private 변수도 바로 쓸 수 있음
+        System.out.println("품목명 : " + this.item_name);
+        System.out.println("단가 : " + this.unit_price + "원");
+        System.out.println("현재 재고 : " + this.stock + "개");
+        return; // 반환형이 void라서 값 없이 return만 씀
+    }
+
+    @Override
+    public void printOrderHistory() {
+        System.out.println("발주/사용 내역 --------------------------------");
+        if (this.history_count == 0) { // == 기본형 값이 같은지 비교
+            System.out.println("내역이 없습니다.");
+        }
+        // for문 : (초기식; 조건식; 증감식). 조건식이 참인 동안 반복함
+        for (int i = 0; i < this.history_count; i++) {
+            // 배열 칸의 참조값을 변수 h에 복사함. h와 배열 칸은 같은 객체를 가리킴
+            OrderHistoryEntity h = this.history[i];
+            // if-else : 조건이 참이면 if 블록, 거짓이면 else 블록을 실행함
+            if (h.getAmount() > 0) {
+                System.out.printf("%d. [%s] %d개 / %d원\n", i + 1, h.getHistoryType(), h.getQuantity(), h.getAmount());
+            } else {
+                System.out.printf("%d. [%s] %d개\n", i + 1, h.getHistoryType(), h.getQuantity());
+            }
+        }
+        System.out.println("총 발주 금액 : " + this.total_order_amount + "원");
+        return;
+    }
+}
+
 public class FinalCode {
     public static void main(String[] args) {
         // 작성 및 주석 작업...
