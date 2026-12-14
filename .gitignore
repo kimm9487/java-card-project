@@ -1,0 +1,8 @@
+# 컴파일 결과
+*.class
+out/
+bin/
+
+# 에디터 설정
+.vscode/
+.idea/
