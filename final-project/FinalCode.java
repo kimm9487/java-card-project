@@ -279,6 +279,212 @@ class SupplyItem extends Item {
     }
 }
 
+class OrderManager {
+    // 부모 타입(Item) 배열 선언과 생성을 한 줄에 함
+    // 부모 타입 배열 칸에는 자식 객체(FrozenItem, FreshItem, SupplyItem)를 전부 넣을 수 있음 (다형성)
+    private Item[] items = new Item[50];
+    private int item_count = 0;
+    private int budget;
+    private Scanner sc = new Scanner(System.in); // System.in은 키보드 입력. new로 Scanner 객체를 만듦
+
+    OrderManager(int budget) {
+        this.budget = budget;
+    }
+
+    // throws OrderException : 여기서 예외를 처리하지 않고 호출한 쪽으로 넘김
+    void addItem(Item item) throws OrderException {
+        if (this.item_count >= this.items.length) {
+            throw new OrderException("더 이상 품목을 등록할 수 없습니다!");
+        }
+        if (findItem(item.getItemCode()) != null) { // != 같지 않으면 true. 참조 변수가 null이 아닌지 검사할 때 씀
+            throw new OrderException("이미 등록된 품목 코드입니다! (" + item.getItemCode() + ")");
+        }
+        this.items[this.item_count++] = item;
+        return;
+    }
+
+    // 반환형이 Item인 메소드. 찾은 객체의 참조값을 돌려줌
+    Item findItem(String item_code) {
+        for (int i = 0; i < this.item_count; i++) {
+            // 문자열은 == 대신 equals()로 비교해야 내용이 같은지 비교됨 (==는 주소 비교)
+            if (this.items[i].getItemCode().equals(item_code)) {
+                return this.items[i]; // return을 만나면 반복문 중간이어도 메소드가 바로 끝남
+            }
+        }
+        return null; // null : 가리키는 객체가 없다는 뜻
+    }
+
+    Item findItemOrThrow(String item_code) throws OrderException {
+        Item item = findItem(item_code);
+        if (item == null) {
+            throw new OrderException("없는 품목 코드입니다! (" + item_code + ")");
+        }
+        return item;
+    }
+
+    void run() {
+        // while(true) : 조건이 항상 참이라 return을 만나기 전까지 계속 반복함
+        while (true) {
+            printMenu(); // 같은 클래스의 메소드는 이름만으로 호출할 수 있음
+            // try 블록 : 예외가 날 수 있는 코드를 넣음. 예외가 나면 바로 맞는 catch 블록으로 넘어감
+            try {
+                int menu = this.sc.nextInt(); // nextInt() : 입력을 정수로 읽음
+                // switch : 변수 값과 같은 case로 이동해서 실행함
+                // break가 없으면 아래 case까지 이어서 실행돼서 case마다 break를 씀
+                switch (menu) {
+                    case 1:
+                        registerItem();
+                        break;
+                    case 2:
+                        searchItem();
+                        break;
+                    case 3:
+                        orderItem();
+                        break;
+                    case 4:
+                        useItem();
+                        break;
+                    case 5:
+                        printAllStock();
+                        break;
+                    case 0:
+                        System.out.println("발주 관리 프로그램을 종료합니다.");
+                        return; // 메소드가 끝나면서 while문도 같이 빠져나감
+                    default: // 어떤 case에도 해당하지 않으면 실행됨
+                        System.out.println("-> 잘못된 메뉴 입력입니다!");
+                }
+            } catch (InputMismatchException e) { // catch (예외클래스 변수) : 그 타입의 예외가 났을 때만 실행됨
+                System.out.println("-> 숫자를 입력해야 합니다!");
+                this.sc.nextLine(); // 잘못된 입력이 버퍼에 남아 있어서 nextLine()으로 비워 줌. 안 비우면 같은 예외가 계속 반복됨
+            } catch (OrderException e) { // catch를 여러 개 이어서 예외 종류별로 따로 처리할 수 있음
+                System.out.println("-> " + e.getMessage()); // getMessage() : 예외를 만들 때 넣은 메시지를 꺼냄
+            }
+        }
+    }
+
+    void printMenu() {
+        System.out.println("========== 맘스터치 발주 관리 ==========");
+        System.out.println("1. 품목 등록");
+        System.out.println("2. 품목 조회");
+        System.out.println("3. 발주하기");
+        System.out.println("4. 재고 사용");
+        System.out.println("5. 전체 재고 현황");
+        System.out.println("0. 종료");
+        System.out.println("입력 >> ");
+        return;
+    }
+
+    void registerItem() throws OrderException {
+        System.out.println("품목등록!");
+        System.out.println("0:냉동 식재료/1:신선 식재료/2:소모품");
+        System.out.print("품목 선택 : "); // print는 줄을 안 바꿔서 같은 줄에 입력받음
+        int type = this.sc.nextInt();
+        // || 논리 OR 연산자. 둘 중 하나라도 참이면 참
+        if (type < 0 || type > 2) {
+            throw new OrderException("잘못된 품목 종류입니다!");
+        }
+        System.out.print("품목 코드 : ");
+        String code = this.sc.next(); // next() : 공백 전까지 한 단어를 문자열로 읽음
+        if (findItem(code) != null) {
+            throw new OrderException("이미 등록된 품목 코드입니다! (" + code + ")");
+        }
+        System.out.print("품목명(띄어쓰기 없이) : ");
+        String name = this.sc.next();
+        System.out.print("단가 : ");
+        int price = this.sc.nextInt();
+        System.out.print("현재 재고 : ");
+        int stock = this.sc.nextInt();
+        if (price <= 0 || stock < 0) {
+            throw new OrderException("단가는 1원 이상, 재고는 0개 이상이어야 합니다!");
+        }
+
+        Item item; // 부모 타입 참조 변수를 선언만 해 두고 아래에서 자식 객체를 넣음
+        // if - else if - else : 위에서부터 조건을 검사해서 처음 참인 블록 하나만 실행함
+        if (type == 0) {
+            System.out.print("냉동고 보관 한도 : ");
+            int capacity = this.sc.nextInt();
+            if (capacity < stock) {
+                throw new OrderException("보관 한도는 현재 재고보다 작을 수 없습니다!");
+            }
+            item = new FrozenItem(code, name, price, stock, capacity); // 자식 객체를 부모 타입 변수에 넣음 (업캐스팅)
+        } else if (type == 1) {
+            System.out.print("유통기한(일) : ");
+            int life = this.sc.nextInt();
+            System.out.print("1회 최대 발주량 : ");
+            int max = this.sc.nextInt();
+            // && 논리 AND 연산자. 둘 다 참이어야 참. 앞에 ! 를 붙여서 결과를 반대로 뒤집음
+            if (!(life > 0 && max > 0)) {
+                throw new OrderException("유통기한과 최대 발주량은 1 이상이어야 합니다!");
+            }
+            item = new FreshItem(code, name, price, stock, life, max);
+        } else {
+            System.out.print("1박스 개수 : ");
+            int box = this.sc.nextInt();
+            if (box <= 0) {
+                throw new OrderException("1박스 개수는 1개 이상이어야 합니다!");
+            }
+            item = new SupplyItem(code, name, price, stock, box);
+        }
+        addItem(item);
+        System.out.println("-> " + item.getCategory() + " [" + name + "] 등록이 완료 되었습니다!");
+        return;
+    }
+
+    void searchItem() throws OrderException {
+        System.out.println("품목조회!");
+        System.out.print("조회할 품목 코드 : ");
+        Item item = findItemOrThrow(this.sc.next()); // 메소드 호출 결과를 바로 다른 메소드의 인자로 넘김
+        // item은 Item 타입 변수지만 실제 객체가 FrozenItem이면 FrozenItem의 printItemInfo()가 실행됨
+        // 실행할 때 실제 객체를 보고 오버라이딩된 메소드를 고름 (동적 바인딩, 다형성)
+        item.printItemInfo();
+        System.out.println("##################################################");
+        item.printOrderHistory(); // 자식에서 오버라이딩하지 않아서 부모 Item의 메소드가 실행됨
+        return;
+    }
+
+    void orderItem() throws OrderException {
+        System.out.println("발주하기!");
+        System.out.println("남은 발주 예산 : " + this.budget + "원");
+        System.out.print("발주할 품목 코드 : ");
+        Item item = findItemOrThrow(this.sc.next());
+        // instanceof : 참조 변수가 가리키는 실제 객체가 그 클래스 타입인지 검사해서 true/false를 돌려줌
+        if (item instanceof SupplyItem) {
+            System.out.print("발주 박스 수 : ");
+        } else {
+            System.out.print("발주 수량 : ");
+        }
+        int quantity = this.sc.nextInt();
+        int amount = item.calcOrderAmount(quantity); // SupplyItem이면 오버라이딩된 계산 방법이 쓰임
+        if (amount > this.budget) {
+            throw new OrderException("발주 예산이 부족합니다! (필요 금액 : " + amount + "원, 남은 예산 : " + this.budget + "원)");
+        }
+        item.order(quantity); // 여기서 예외가 나면 아래 예산 차감 줄은 실행되지 않음
+        this.budget -= amount;
+        System.out.println("-> 남은 발주 예산 : " + this.budget + "원");
+        return;
+    }
+
+    void useItem() throws OrderException {
+        System.out.println("재고사용!");
+        System.out.print("사용할 품목 코드 : ");
+        Item item = findItemOrThrow(this.sc.next());
+        System.out.print("사용 수량 : ");
+        int quantity = this.sc.nextInt();
+        item.use(quantity); // use()는 Orderable 인터페이스 메소드라 부모 타입 변수로도 호출할 수 있음
+        return;
+    }
+
+    void printAllStock() {
+        System.out.println("전체 재고 현황 --------------------------------");
+        for (int i = 0; i < this.item_count; i++) {
+            System.out.printf("[%s] %s (%s) 재고 : %d개\n", this.items[i].getItemCode(), this.items[i].getItemName(),
+                this.items[i].getCategory(), this.items[i].getStock());
+        }
+        System.out.println("남은 발주 예산 : " + this.budget + "원");
+        return;
+    }
+}
+
 public class FinalCode {
     public static void main(String[] args) {
         // 작성 및 주석 작업...
