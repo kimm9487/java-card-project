@@ -152,6 +152,133 @@ abstract class Item implements Orderable {
     }
 }
 
+// extends Item : Item 클래스를 상속받음. 부모의 멤버 변수와 메소드를 물려받음
+// 자바는 클래스를 하나만 상속받을 수 있음 (단일 상속)
+class FrozenItem extends Item {
+    private int freezer_capacity; // 자식 클래스만 가지는 고유 멤버 변수
+
+    FrozenItem(String item_code, String item_name, int unit_price, int stock, int freezer_capacity) {
+        super(item_code, item_name, unit_price, stock); // super(...) : 부모 생성자 호출. 생성자 첫 줄에만 쓸 수 있음
+        this.freezer_capacity = freezer_capacity;
+    }
+
+    @Override
+    public String getCategory() { // 부모의 abstract 메소드를 오버라이딩해서 몸체를 채움
+        return "냉동 식재료";
+    }
+
+    @Override
+    public void order(int quantity) throws OrderException {
+        checkQuantity(quantity); // 부모에게 물려받은 protected 메소드라 이름만으로 호출함
+        if (this.stock + quantity > this.freezer_capacity) {
+            // 괄호로 뺄셈을 먼저 계산하고 나서 문자열과 이어 붙임
+            throw new OrderException("냉동고 보관 한도를 넘습니다! (더 넣을 수 있는 양 : "
+                + (this.freezer_capacity - this.stock) + "개)");
+        }
+        int amount = calcOrderAmount(quantity); // 지역 변수 : 메소드 안에서만 쓰고 메소드가 끝나면 사라짐
+        addHistory("발주", quantity, amount);
+        this.stock += quantity; // stock은 부모의 protected 변수라 자식에서 바로 접근 가능
+        this.total_order_amount += amount; // += 복합 대입 연산자
+        // item_name은 부모의 private 변수라 직접 못 쓰고 getter로 가져옴
+        System.out.printf("-> [냉동] %s %d개 발주 완료 (%d원)\n", getItemName(), quantity, amount);
+        return;
+    }
+
+    @Override
+    public void printItemInfo() {
+        System.out.println("냉동 식재료 정보 +++++++++++++++++++++++++");
+        super.printItemInfo(); // super.메소드() : 오버라이딩해서 가려진 부모 클래스의 메소드를 호출함
+        System.out.println("보관 방법 : 영하 18도 이하 냉동 보관");
+        System.out.println("냉동고 보관 한도 : " + this.freezer_capacity + "개");
+        System.out.println("남은 보관 공간 : " + (this.freezer_capacity - this.stock) + "개");
+        return;
+    }
+}
+
+class FreshItem extends Item {
+    private int shelf_life;
+    private int max_order;
+
+    FreshItem(String item_code, String item_name, int unit_price, int stock, int shelf_life, int max_order) {
+        super(item_code, item_name, unit_price, stock);
+        this.shelf_life = shelf_life;
+        this.max_order = max_order;
+    }
+
+    @Override
+    public String getCategory() {
+        return "신선 식재료";
+    }
+
+    @Override
+    public void order(int quantity) throws OrderException { // 같은 order()지만 클래스마다 내용이 다름 (오버라이딩)
+        checkQuantity(quantity);
+        if (quantity > this.max_order) {
+            throw new OrderException("신선 식재료는 한 번에 " + this.max_order + "개까지만 발주할 수 있습니다! (유통기한 "
+                + this.shelf_life + "일)");
+        }
+        int amount = calcOrderAmount(quantity);
+        addHistory("발주", quantity, amount);
+        this.stock += quantity;
+        this.total_order_amount += amount;
+        System.out.printf("-> [신선] %s %d개 발주 완료 (%d원)\n", getItemName(), quantity, amount);
+        return;
+    }
+
+    @Override
+    public void printItemInfo() {
+        System.out.println("신선 식재료 정보 +++++++++++++++++++++++++");
+        super.printItemInfo();
+        System.out.println("보관 방법 : 냉장 보관");
+        System.out.println("유통기한 : " + this.shelf_life + "일");
+        System.out.println("1회 최대 발주량 : " + this.max_order + "개");
+        return;
+    }
+}
+
+class SupplyItem extends Item {
+    private int box_size;
+
+    SupplyItem(String item_code, String item_name, int unit_price, int stock, int box_size) {
+        super(item_code, item_name, unit_price, stock);
+        this.box_size = box_size;
+    }
+
+    @Override
+    public String getCategory() {
+        return "소모품";
+    }
+
+    // 부모의 일반 메소드 calcOrderAmount()를 오버라이딩함
+    // 매개변수 이름은 달라도 타입과 개수, 반환형이 같으면 오버라이딩이 됨
+    @Override
+    public int calcOrderAmount(int box_count) {
+        return box_count * this.box_size * getUnitPrice();
+    }
+
+    @Override
+    public void order(int box_count) throws OrderException {
+        checkQuantity(box_count);
+        int pieces = box_count * this.box_size;
+        int amount = calcOrderAmount(box_count); // 이 객체에서 오버라이딩한 calcOrderAmount()가 호출됨
+        addHistory("발주", pieces, amount);
+        this.stock += pieces;
+        this.total_order_amount += amount;
+        System.out.printf("-> [소모품] %s %d박스(%d개) 발주 완료 (%d원)\n", getItemName(), box_count, pieces, amount);
+        return;
+    }
+
+    @Override
+    public void printItemInfo() {
+        System.out.println("소모품 정보 +++++++++++++++++++++++++");
+        super.printItemInfo();
+        System.out.println("1박스 개수 : " + this.box_size + "개");
+        // 정수 / 정수 는 몫만 남고, % 는 나머지를 구하는 연산자
+        System.out.printf("박스로 환산한 재고 : %d박스 + %d개\n", this.stock / this.box_size, this.stock % this.box_size);
+        return;
+    }
+}
+
 public class FinalCode {
     public static void main(String[] args) {
         // 작성 및 주석 작업...
