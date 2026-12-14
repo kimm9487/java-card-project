@@ -26,6 +26,25 @@ interface Orderable {
     void printOrderHistory();
 }
 
+// Entity 클래스 : 값을 담아 두는 용도의 클래스
+class OrderHistoryEntity {
+    // private으로 막고 getter로만 읽게 해서 객체가 만들어진 뒤에는 값을 못 바꾸게 함 (캡슐화)
+    private String history_type;
+    private int quantity;
+    private int amount;
+
+    OrderHistoryEntity(String history_type, int quantity, int amount) {
+        this.history_type = history_type; // this.변수는 멤버 변수, 그냥 변수는 매개변수. 이름이 같아서 this로 구분함
+        this.quantity = quantity;
+        this.amount = amount;
+    }
+
+    // getter 메소드 : return으로 값을 돌려주고, 돌려주는 값의 타입이 반환형과 같아야 함
+    public String getHistoryType() { return this.history_type; }
+    public int getQuantity() { return this.quantity; }
+    public int getAmount() { return this.amount; }
+}
+
 public class FinalCode {
     public static void main(String[] args) {
         // 작성 및 주석 작업...
